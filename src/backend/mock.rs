@@ -13,6 +13,8 @@ struct MockState {
     next_id: u64,
     spawns: Vec<Vec<String>>,
     placements: Vec<(u64, Placement)>,
+    /// Simulates a single-instance app: the command launches but no new window appears.
+    suppress_spawn_windows: bool,
 }
 
 /// In-memory backend for tests and dry runs without a compositor.
@@ -80,6 +82,11 @@ impl MockBackend {
 
     pub fn placements(&self) -> Vec<(u64, Placement)> {
         self.state.lock().unwrap().placements.clone()
+    }
+
+    /// Make spawns record the command without creating a new window.
+    pub fn suppress_spawn_windows(&self, suppress: bool) {
+        self.state.lock().unwrap().suppress_spawn_windows = suppress;
     }
 }
 
@@ -180,6 +187,13 @@ impl Backend for MockBackend {
         state.spawns.push(argv.to_vec());
         let id = state.next_id;
         state.next_id += 1;
+        if state.suppress_spawn_windows {
+            return Ok(Spawned {
+                pid: id as u32,
+                command: argv.to_vec(),
+                child: None,
+            });
+        }
         let ws = state
             .snapshot
             .focused_workspace()
@@ -208,6 +222,7 @@ impl Backend for MockBackend {
         Ok(Spawned {
             pid: id as u32,
             command: argv.to_vec(),
+            child: None,
         })
     }
 }

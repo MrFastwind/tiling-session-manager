@@ -35,6 +35,16 @@ be placeable onto a different workspace/tag or monitor than the saved one.
     with the same app id (case-insensitive). Among several candidates, exact or
     overlapping title wins, then lowest window id.
   - Place the matched window via `Backend::place`.
+- Already-running apps: single-instance apps (Telegram, Discord, Firefox
+  remote launch, etc.) forward their argv to the running process and exit
+  without opening a new window. Restore keeps the spawned child handle and
+  polls it; if it exits and a matching window existed before restore started,
+  the wait is shortened to a 1500 ms grace period. If no new window appears by
+  then, or at the normal timeout, an unused pre-existing window with the same
+  app id is reused and moved to the target (`status: reused`). Windows spawned
+  during this restore are never reused, and each pre-existing window can be
+  reused only once. With no existing candidate the entry still fails with
+  "window did not appear".
 - Error handling: the first failed plan entry aborts restore before any launch
   unless `--continue-on-error` is set. During execution, a spawn, timeout,
   placement, or ensure-workspace failure is recorded; without

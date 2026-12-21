@@ -5,7 +5,7 @@ use std::time::Duration;
 use anyhow::{bail, Context, Result};
 use serde::Serialize;
 
-use crate::backend::{wait_for_new_window, Backend, Placement};
+use crate::backend::{wait_for_new_window, Backend, Placement, WindowInfo};
 use crate::model::{Config, Rule, Session, WindowEntry, WorkspaceId, WorkspaceKind};
 use crate::rules::{expand_command, Ruleset, WindowSubject};
 
@@ -368,6 +368,8 @@ pub fn restore_session(
         .timeout
         .unwrap_or_else(|| Duration::from_millis(config.restore_timeout_ms));
     let mut known_ids: HashSet<u64> = snapshot.windows.iter().map(|w| w.id).collect();
+    // Windows that existed before restore started; only these may be reused.
+    let preexisting_ids = known_ids.clone();
     let mut used_reuse: HashSet<u64> = HashSet::new();
 
     let mut ensured: HashSet<(String, String)> = HashSet::new();
@@ -410,20 +412,30 @@ pub fn restore_session(
             continue;
         }
 
-        // Optional: reuse an existing window with the same app id.
+        // Optional: reuse an existing window with the same app id before spawning.
         let mut window = None;
         if options.reuse_existing {
-            let current = backend.snapshot()?;
-            if let Some(existing) = current.windows.iter().find(|w| {
-                w.app_id.eq_ignore_ascii_case(&item.entry.app_id) && !used_reuse.contains(&w.id)
-            }) {
-                window = Some(existing.clone());
+            if let Some(existing) =
+                find_existing_window(backend, &item.entry, &preexisting_ids, &used_reuse)?
+            {
                 used_reuse.insert(existing.id);
+                window = Some(existing);
             }
         }
 
         if window.is_none() {
-            let spawned = match backend.spawn_detached(&item.entry, &argv, cwd.as_deref()) {
+            // Single-instance apps forward to an already-running process and exit
+            // without opening a window. If a matching window already exists, allow
+            // that case to settle quickly instead of waiting the full timeout.
+            let has_existing =
+                find_existing_window(backend, &item.entry, &preexisting_ids, &used_reuse)?
+                    .is_some();
+            let exit_grace = if has_existing {
+                Duration::from_millis(1500)
+            } else {
+                timeout
+            };
+            let mut spawned = match backend.spawn_detached(&item.entry, &argv, cwd.as_deref()) {
                 Ok(s) => s,
                 Err(err) => {
                     reports[item.report_index].status = "failed".into();
@@ -434,22 +446,39 @@ pub fn restore_session(
                     continue;
                 }
             };
-            let _ = spawned;
-            match wait_for_new_window(backend, &item.entry, &known_ids, timeout) {
+            match wait_for_new_window(
+                backend,
+                &item.entry,
+                &known_ids,
+                timeout,
+                spawned.child_mut(),
+                exit_grace,
+            ) {
                 Ok(Some(found)) => {
                     known_ids.insert(found.id);
                     window = Some(found);
                 }
                 Ok(None) => {
-                    reports[item.report_index].status = "failed".into();
-                    reports[item.report_index].error = Some(format!(
-                        "window did not appear within {} ms",
-                        timeout.as_millis()
-                    ));
-                    if !options.continue_on_error {
-                        break;
+                    // Fallback for single-instance apps: reuse an already-running
+                    // window with the same app id and move it to the target.
+                    match find_existing_window(backend, &item.entry, &preexisting_ids, &used_reuse)?
+                    {
+                        Some(existing) => {
+                            used_reuse.insert(existing.id);
+                            window = Some(existing);
+                        }
+                        None => {
+                            reports[item.report_index].status = "failed".into();
+                            reports[item.report_index].error = Some(format!(
+                                "window did not appear within {} ms",
+                                timeout.as_millis()
+                            ));
+                            if !options.continue_on_error {
+                                break;
+                            }
+                            continue;
+                        }
                     }
-                    continue;
                 }
                 Err(err) => {
                     reports[item.report_index].status = "failed".into();
@@ -496,4 +525,32 @@ pub fn restore_session(
         failed: count("failed"),
         entries: reports,
     })
+}
+
+/// Find an already-open window matching the entry's app id that was present before
+/// restore started and has not been consumed by another entry yet.
+fn find_existing_window(
+    backend: &dyn Backend,
+    entry: &WindowEntry,
+    preexisting_ids: &HashSet<u64>,
+    used_reuse: &HashSet<u64>,
+) -> Result<Option<WindowInfo>> {
+    let snapshot = backend.snapshot()?;
+    let title = entry.title.as_deref().unwrap_or("").to_lowercase();
+    let mut candidates: Vec<&WindowInfo> = snapshot
+        .windows
+        .iter()
+        .filter(|w| {
+            preexisting_ids.contains(&w.id)
+                && !used_reuse.contains(&w.id)
+                && w.app_id.eq_ignore_ascii_case(&entry.app_id)
+        })
+        .collect();
+    candidates.sort_by_key(|w| {
+        let wt = w.title.to_lowercase();
+        let exact = wt == title;
+        let contains = !title.is_empty() && (wt.contains(&title) || title.contains(&wt));
+        (!exact, !contains, w.id)
+    });
+    Ok(candidates.first().map(|w| (*w).clone()))
 }

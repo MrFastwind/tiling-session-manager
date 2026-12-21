@@ -552,6 +552,99 @@ fn reuse_existing_places_existing_window_without_spawning() {
 }
 
 #[test]
+fn already_running_app_reuses_existing_window_when_launch_opens_nothing() {
+    // Telegram/Discord style single-instance app: spawn succeeds, no new window appears.
+    let backend = MockBackend::new(base_snapshot());
+    backend.suppress_spawn_windows(true);
+    let config = Config::default();
+    let session = session_with(vec![entry(
+        "firefox",
+        "M1",
+        WorkspaceId::index(1),
+        &["firefox"],
+    )]);
+    let report = restore_session(
+        &backend,
+        &config,
+        &session,
+        &RestoreOptions {
+            timeout: Some(Duration::from_millis(80)),
+            ..RestoreOptions::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(report.failed, 0);
+    assert_eq!(report.restored, 0);
+    assert_eq!(report.reused, 1);
+    assert_eq!(report.entries[0].status, "reused");
+    assert_eq!(report.entries[0].window_id, Some(2));
+    // The command was still attempted; the existing window was moved to the target.
+    assert_eq!(backend.spawns().len(), 1);
+    let placements = backend.placements();
+    assert_eq!(placements.len(), 1);
+    assert_eq!(placements[0].0, 2);
+    assert_eq!(placements[0].1.workspace, WorkspaceId::index(1));
+}
+
+#[test]
+fn already_running_app_without_existing_window_still_fails() {
+    let backend = MockBackend::new(base_snapshot());
+    backend.suppress_spawn_windows(true);
+    let config = Config::default();
+    let session = session_with(vec![entry(
+        "newapp",
+        "M1",
+        WorkspaceId::index(1),
+        &["newapp"],
+    )]);
+    let report = restore_session(
+        &backend,
+        &config,
+        &session,
+        &RestoreOptions {
+            timeout: Some(Duration::from_millis(80)),
+            ..RestoreOptions::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(report.failed, 1);
+    assert_eq!(report.reused, 0);
+    assert_eq!(report.entries[0].status, "failed");
+    assert!(report.entries[0]
+        .error
+        .as_deref()
+        .unwrap()
+        .contains("did not appear"));
+}
+
+#[test]
+fn existing_window_is_reused_once_for_repeated_entries() {
+    let backend = MockBackend::new(base_snapshot());
+    backend.suppress_spawn_windows(true);
+    let config = Config::default();
+    let session = session_with(vec![
+        entry("firefox", "M1", WorkspaceId::index(1), &["firefox"]),
+        entry("firefox", "M1", WorkspaceId::index(2), &["firefox"]),
+    ]);
+    let report = restore_session(
+        &backend,
+        &config,
+        &session,
+        &RestoreOptions {
+            timeout: Some(Duration::from_millis(80)),
+            continue_on_error: true,
+            ..RestoreOptions::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(report.reused, 1);
+    assert_eq!(report.failed, 1);
+    assert_eq!(report.entries[0].status, "reused");
+    assert_eq!(report.entries[1].status, "failed");
+    assert_eq!(backend.placements().len(), 1);
+}
+
+#[test]
 fn failures_are_reported_per_entry() {
     let backend = MockBackend::new(base_snapshot());
     let config = Config::default();

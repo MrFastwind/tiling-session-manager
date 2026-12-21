@@ -103,6 +103,15 @@ pub struct Placement {
 pub struct Spawned {
     pub pid: u32,
     pub command: Vec<String>,
+    /// Kept so restore can detect single-instance apps that exit immediately
+    /// after forwarding to an already-running process.
+    pub child: Option<std::process::Child>,
+}
+
+impl Spawned {
+    pub fn child_mut(&mut self) -> Option<&mut std::process::Child> {
+        self.child.as_mut()
+    }
 }
 
 pub trait Backend {
@@ -170,18 +179,28 @@ pub trait Backend {
         Ok(Spawned {
             pid: child.id(),
             command: argv.to_vec(),
+            child: Some(child),
         })
     }
 }
 
 /// Poll the compositor until a new window matching `entry` appears.
+///
+/// If `child` exits while waiting (typical for single-instance apps that
+/// forward to a running process), the wait is shortened to `exit_grace` so the
+/// caller can fall back to an existing window quickly instead of waiting out
+/// the full timeout.
 pub fn wait_for_new_window(
     backend: &dyn Backend,
     entry: &WindowEntry,
     known_ids: &HashSet<u64>,
     timeout: Duration,
+    mut child: Option<&mut std::process::Child>,
+    exit_grace: Duration,
 ) -> Result<Option<WindowInfo>> {
     let deadline = Instant::now() + timeout;
+    let mut effective_deadline = deadline;
+    let mut child_exited = false;
     let app_id = entry.app_id.to_lowercase();
     let title = entry.title.as_deref().unwrap_or("").to_lowercase();
     loop {
@@ -203,7 +222,15 @@ pub fn wait_for_new_window(
             });
             return Ok(Some(candidates[0].clone()));
         }
-        if Instant::now() >= deadline {
+        if !child_exited {
+            if let Some(child) = child.as_deref_mut() {
+                if let Ok(Some(_)) = child.try_wait() {
+                    child_exited = true;
+                    effective_deadline = effective_deadline.min(Instant::now() + exit_grace);
+                }
+            }
+        }
+        if Instant::now() >= effective_deadline {
             return Ok(None);
         }
         std::thread::sleep(Duration::from_millis(100));

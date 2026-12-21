@@ -101,7 +101,10 @@ The config directory defaults to `$XDG_CONFIG_HOME/tiling-session-manager`
 - `--map-monitor from=to` remaps a specific saved monitor.
 - Rule overrides (`workspace`, `monitor`) apply before CLI mappings.
 - `--reuse-existing` places an already-open window with the same app id instead
-  of launching a new one.
+  of launching a new one. Without the flag, restore still handles
+  single-instance apps (Telegram, Discord, etc.): if the launched process exits
+  and no new window appears, an existing unused window with the same app id is
+  moved to the target and reported as `reused`.
 
 ### TUI keys
 
