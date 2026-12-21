@@ -261,14 +261,33 @@ PluginComponent {
                     width: parent.width
                     spacing: Theme.spacingS
 
-                    DButton {
-                        text: root.restoreCurrent ? "Restore into: Current workspace/tag" : "Restore into: Saved workspace/tag"
-                        iconName: root.restoreCurrent ? "my_location" : "bookmarks"
+                    Row {
                         width: parent.width
-                        enabled: !TsmClient.busy
-                        onClicked: {
-                            root.restoreCurrent = !root.restoreCurrent
-                            root.localError = ""
+                        spacing: Theme.spacingS
+
+                        DButton {
+                            id: targetToggle
+                            readonly property bool savedMode: !root.restoreCurrent
+                            text: ""
+                            iconName: targetToggle.savedMode ? "bookmarks" : "my_location"
+                            variant: targetToggle.savedMode ? "filled" : "outlined"
+                            tooltipText: targetToggle.savedMode ? "Target: saved workspace/tag (selected). Click to restore into current workspace/tag." : "Target: current workspace/tag. Click to restore into saved workspace/tag."
+                            width: 40
+                            minimumWidth: 0
+                            maximumWidth: 40
+                            enabled: !TsmClient.busy
+                            onClicked: {
+                                root.restoreCurrent = !root.restoreCurrent
+                                root.localError = ""
+                            }
+                        }
+
+                        StyledText {
+                            text: targetToggle.savedMode ? "Saved workspace/tag" : "Current workspace/tag"
+                            color: Theme.surfaceText
+                            opacity: 0.75
+                            font.pixelSize: Theme.fontSizeSmall
+                            anchors.verticalCenter: parent.verticalCenter
                         }
                     }
 
