@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::path::Path;
 
 use anyhow::Result;
@@ -9,8 +10,10 @@ use ratatui::widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragra
 use ratatui::{DefaultTerminal, Frame};
 
 use crate::backend::Backend;
-use crate::capture::{capture_session, list_apps, AppCandidate, CaptureScope};
-use crate::model::{Config, Session, WindowState};
+use crate::capture::{
+    capture_session_windows, current_focus, list_apps, AppCandidate, CaptureScope,
+};
+use crate::model::{Config, Session, WindowState, WorkspaceId};
 use crate::restore::{restore_session, RestoreOptions};
 use crate::storage::{
     delete_session, list_sessions, rename_session, save_session, session_exists, validate_name,
@@ -234,15 +237,23 @@ fn handle_key(
                                     buffer,
                                 };
                             } else {
-                                match list_apps(backend, config, CaptureScope::Current) {
+                                match list_apps(backend, config, CaptureScope::All) {
                                     Ok(apps) if apps.is_empty() => {
-                                        app.set_status(
-                                            "No windows in the current workspace/tag",
-                                            true,
-                                        );
+                                        app.set_status("No windows found", true);
                                     }
-                                    Ok(apps) => {
-                                        let checked = apps.iter().map(|a| a.included).collect();
+                                    Ok(mut apps) => {
+                                        let (current_monitor, current_workspace) =
+                                            current_focus(backend)?;
+                                        sort_apps_by_group(
+                                            &mut apps,
+                                            current_monitor.as_deref(),
+                                            current_workspace.as_ref(),
+                                        );
+                                        let ancestors = ancestor_pids();
+                                        let checked = apps
+                                            .iter()
+                                            .map(|a| a.included && !is_tui_window(a, &ancestors))
+                                            .collect();
                                         app.screen = Screen::AppSelect {
                                             session_name: name,
                                             apps,
@@ -316,11 +327,11 @@ fn handle_key(
                 };
             }
             KeyCode::Enter => {
-                let selected_ids: Vec<String> = apps
+                let selected_ids: Vec<u64> = apps
                     .iter()
                     .zip(checked.iter())
                     .filter(|(_, checked)| **checked)
-                    .map(|(app, _)| app.app_id.clone())
+                    .map(|(app, _)| app.id)
                     .collect();
                 if selected_ids.is_empty() {
                     app.set_status(
@@ -334,13 +345,12 @@ fn handle_key(
                         cursor,
                     };
                 } else {
-                    match capture_session(
+                    match capture_session_windows(
                         backend,
                         config,
                         &session_name,
-                        CaptureScope::Current,
+                        CaptureScope::All,
                         &selected_ids,
-                        &[],
                     ) {
                         Ok(session) => match save_session(config_dir, &session) {
                             Ok(_) => {
@@ -371,6 +381,59 @@ fn handle_key(
         },
     }
     Ok(false)
+}
+
+fn is_current_app(
+    app: &AppCandidate,
+    current_monitor: Option<&str>,
+    current_workspace: Option<&WorkspaceId>,
+) -> bool {
+    let workspace_matches = current_workspace
+        .map(|workspace| &app.workspace == workspace)
+        .unwrap_or(false);
+    let monitor_matches = current_monitor
+        .map(|monitor| app.monitor == monitor)
+        .unwrap_or(true);
+    workspace_matches && monitor_matches
+}
+
+fn sort_apps_by_group(
+    apps: &mut [AppCandidate],
+    current_monitor: Option<&str>,
+    current_workspace: Option<&WorkspaceId>,
+) {
+    apps.sort_by(|a, b| {
+        let a_current = is_current_app(a, current_monitor, current_workspace);
+        let b_current = is_current_app(b, current_monitor, current_workspace);
+        b_current
+            .cmp(&a_current)
+            .then_with(|| a.monitor.cmp(&b.monitor))
+            .then_with(|| a.workspace.to_string().cmp(&b.workspace.to_string()))
+    });
+}
+
+fn ancestor_pids() -> HashSet<u32> {
+    let mut pids = HashSet::new();
+    let mut pid = std::process::id();
+    while pid > 1 && pids.insert(pid) {
+        match parent_pid(pid) {
+            Some(parent) => pid = parent,
+            None => break,
+        }
+    }
+    pids
+}
+
+fn parent_pid(pid: u32) -> Option<u32> {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    let after_comm = stat.rsplit_once(')')?.1.trim_start();
+    let mut fields = after_comm.split_whitespace();
+    fields.next()?;
+    fields.next()?.parse().ok()
+}
+
+fn is_tui_window(app: &AppCandidate, ancestors: &HashSet<u32>) -> bool {
+    app.pid.map(|pid| ancestors.contains(&pid)).unwrap_or(false)
 }
 
 fn centered_rect(percent_x: u16, percent_y: u16, area: Rect) -> Rect {
@@ -414,37 +477,46 @@ fn draw(frame: &mut Frame, app: &App) {
             cursor,
             session_name,
         } => {
-            let items: Vec<ListItem> = apps
-                .iter()
-                .enumerate()
-                .map(|(i, app_info)| {
-                    let mark = if checked[i] { "[x]" } else { "[ ]" };
-                    let state = match app_info.state {
-                        WindowState::Tiled => "tiled",
-                        WindowState::Floating => "floating",
-                        WindowState::Fullscreen => "fullscreen",
-                    };
-                    let label = format!(
-                        "{mark} {}  {}  [{} {} | {}]",
-                        app_info.app_id,
-                        app_info.title,
-                        app_info.monitor,
-                        app_info.workspace,
-                        state
-                    );
-                    let style = if i == *cursor {
-                        Style::default().add_modifier(Modifier::REVERSED)
-                    } else if app_info.included {
+            let mut items: Vec<ListItem> = Vec::new();
+            let mut last_group: Option<(String, WorkspaceId)> = None;
+            for (i, app_info) in apps.iter().enumerate() {
+                let group = (app_info.monitor.clone(), app_info.workspace.clone());
+                if last_group.as_ref() != Some(&group) {
+                    let header = format!("── {} / {} ──", app_info.monitor, app_info.workspace);
+                    items.push(ListItem::new(Line::from(Span::styled(
+                        header,
                         Style::default()
-                    } else {
-                        Style::default().fg(Color::DarkGray)
-                    };
-                    ListItem::new(label).style(style)
-                })
-                .collect();
-            let list = List::new(items).block(Block::default().borders(Borders::ALL).title(
-                format!(" Save '{session_name}' - space toggle, enter save, esc cancel "),
-            ));
+                            .fg(Color::Cyan)
+                            .add_modifier(Modifier::BOLD),
+                    ))));
+                    last_group = Some(group);
+                }
+                let mark = if checked[i] { "[x]" } else { "[ ]" };
+                let state = match app_info.state {
+                    WindowState::Tiled => "tiled",
+                    WindowState::Floating => "floating",
+                    WindowState::Fullscreen => "fullscreen",
+                };
+                let label = format!(
+                    "{mark} {}  {}  [{monitor} {workspace} | {state}]",
+                    app_info.app_id,
+                    app_info.title,
+                    monitor = app_info.monitor,
+                    workspace = app_info.workspace,
+                );
+                let style = if i == *cursor {
+                    Style::default().add_modifier(Modifier::REVERSED)
+                } else if app_info.included {
+                    Style::default()
+                } else {
+                    Style::default().fg(Color::DarkGray)
+                };
+                items.push(ListItem::new(label).style(style));
+            }
+            let list =
+                List::new(items).block(Block::default().borders(Borders::ALL).title(format!(
+                " Save '{session_name}' (all workspaces) - space toggle, enter save, esc cancel "
+            )));
             frame.render_widget(list, chunks[1]);
         }
         _ => {

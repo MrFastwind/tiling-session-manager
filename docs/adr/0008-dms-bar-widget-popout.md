@@ -1,6 +1,6 @@
 # ADR 0008: DMS plugin as a bar widget with a popout window
 
-- Status: Accepted
+- Status: Accepted (adapter structure amended by ADR 0012)
 - Date: 2026-12-21
 
 ## Context

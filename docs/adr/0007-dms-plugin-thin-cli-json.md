@@ -1,6 +1,6 @@
 # ADR 0007: DMS plugin is a thin client over `tsm --json`
 
-- Status: Accepted
+- Status: Accepted (implementation details amended by ADR 0012)
 - Date: 2026-12-21
 
 ## Context

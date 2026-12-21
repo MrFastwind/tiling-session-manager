@@ -7,7 +7,7 @@ use anyhow::{bail, Result};
 use clap::{Parser, Subcommand};
 
 use tsm::backend::{backend_available, open_backend};
-use tsm::capture::{capture_session, list_apps, CaptureScope};
+use tsm::capture::{capture_session, capture_session_windows, list_apps, CaptureScope};
 use tsm::config::{config_path, init_config, load_config, resolve_config_dir, validate_config};
 use tsm::model::{Rule, RulesMode};
 use tsm::restore::{parse_mapping, restore_session, RestoreOptions};
@@ -57,6 +57,9 @@ enum Commands {
         /// Exclude these app ids (repeatable)
         #[arg(long = "exclude-app")]
         exclude_apps: Vec<String>,
+        /// Save only these window ids reported by `tsm apps --json` (repeatable)
+        #[arg(long = "include-window-id")]
+        include_window_ids: Vec<u64>,
         /// Overwrite an existing session
         #[arg(long)]
         force: bool,
@@ -299,6 +302,7 @@ fn run() -> Result<u8> {
             monitor,
             include_apps,
             exclude_apps,
+            include_window_ids,
             force,
         } => {
             let backend = open_backend(cli.backend.as_deref())?;
@@ -307,14 +311,18 @@ fn run() -> Result<u8> {
             }
             let scope = determine_scope(*all, workspace.clone(), monitor.clone())?;
             let _lock = tsm::storage::DirLock::acquire(&config_dir)?;
-            let session = capture_session(
-                backend.as_ref(),
-                &config,
-                name,
-                scope,
-                include_apps,
-                exclude_apps,
-            )?;
+            let session = if include_window_ids.is_empty() {
+                capture_session(
+                    backend.as_ref(),
+                    &config,
+                    name,
+                    scope,
+                    include_apps,
+                    exclude_apps,
+                )?
+            } else {
+                capture_session_windows(backend.as_ref(), &config, name, scope, include_window_ids)?
+            };
             let path = save_session(&config_dir, &session)?;
             if cli.json {
                 println!("{}", serde_json::to_string(&session)?);

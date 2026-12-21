@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use tsm::backend::mock::MockBackend;
 use tsm::backend::{Output, Snapshot, WindowInfo, WorkspaceInfo};
-use tsm::capture::{capture_session, list_apps, CaptureScope};
+use tsm::capture::{capture_session, capture_session_windows, list_apps, CaptureScope};
 use tsm::model::{
     Config, Geometry, Rule, RuleAction, RulesMode, Session, WindowEntry, WindowState, WorkspaceId,
     SCHEMA_VERSION,
@@ -276,6 +276,17 @@ fn list_apps_marks_excluded_windows() {
     assert!(firefox.matched_rule.is_some());
     let alacritty = apps.iter().find(|a| a.app_id == "Alacritty").unwrap();
     assert!(alacritty.included);
+}
+
+#[test]
+fn capture_session_windows_selects_exact_window_ids() {
+    let backend = MockBackend::new(base_snapshot());
+    let config = Config::default();
+    let session =
+        capture_session_windows(&backend, &config, "picked", CaptureScope::All, &[1, 4]).unwrap();
+    let ids: Vec<_> = session.windows.iter().map(|w| w.app_id.as_str()).collect();
+    assert_eq!(ids, vec!["Alacritty", "org.telegram.desktop"]);
+    assert_eq!(session.scope.as_ref().unwrap().kind, "all");
 }
 
 #[test]

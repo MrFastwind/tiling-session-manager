@@ -45,6 +45,10 @@ Makefile variables: `PREFIX` (default `~/.local`), `BIN_DIR`
 (`$(PREFIX)/bin`), `DMS_PLUGIN_DIR` (default
 `~/.config/DankMaterialShell/plugins/tilingSessionManager`).
 
+`make install` also reloads the installed plugin through DMS IPC. Use
+`make install-plugin` to update only the DMS plugin files and reload them, or
+`make refresh` alone to reload without reinstalling.
+
 Enable the "Tiling Session Manager" widget in DankMaterialShell and place it on
 a bar or dock. Configure the `tsm` binary path in plugin settings if it is not
 in the shell's `PATH`.
@@ -72,7 +76,7 @@ The config directory defaults to `$XDG_CONFIG_HOME/tiling-session-manager`
 
 | Command | Purpose |
 | --- | --- |
-| `tsm save <name> [--all] [--workspace <w>] [--monitor <m>] [--include-app <id>]... [--exclude-app <id>]... [--force]` | Capture windows as a session. Default scope: current workspace/tag on focused monitor. |
+| `tsm save <name> [--all] [--workspace <w>] [--monitor <m>] [--include-app <id>]... [--exclude-app <id>]... [--include-window-id <id>]... [--force]` | Capture windows as a session. Default scope: current workspace/tag on focused monitor. `--include-window-id` selects exact windows from `tsm apps --json`. |
 | `tsm list` | List sessions (text or `--json`). |
 | `tsm show <name>` | Show session entries. |
 | `tsm restore <name> [--to-workspace N] [--map-ws from=to]... [--to-monitor M] [--map-monitor from=to]... [--dry-run] [--continue-on-error] [--timeout-ms N] [--reuse-existing]` | Launch and place windows. Exits 1 if any entry failed. |
@@ -103,8 +107,9 @@ The config directory defaults to `$XDG_CONFIG_HOME/tiling-session-manager`
 
 - List: `j`/`k` or arrows move, `r` restore, `s` save, `n` rename, `d` delete,
   `q`/`Esc` quit.
-- Save app selector: `j`/`k` or arrows move, `Space` toggle, `Enter` save,
-  `Esc` cancel.
+- Save app selector: lists all windows grouped by workspace (current workspace
+  first). `j`/`k` or arrows move, `Space` toggle, `Enter` save, `Esc` cancel.
+  The terminal running the TUI starts deselected.
 
 ## Config and rules
 
@@ -218,16 +223,26 @@ Files live in `dms-plugin/`:
 
 - `plugin.json`: id `tilingSessionManager`, type `widget`, capability
   `dankbar-widget`, permissions `settings_read`, `settings_write`, `process`.
-- `SessionWidget.qml`: bar/dock pill plus popout window.
+- `qmldir` + `TsmClient.qml`: shared adapter singleton. Runs `tsm` commands
+  through one serialized queue; a command completes only after process exit and
+  both stdout/stderr streams finish. Handles timeouts, JSON parsing, binary
+  probe, explicit errors, app selection, and operation status. Shared by all
+  bar/dock instances.
+- `SessionWidget.qml`: thin bar/dock pill plus popout window.
   - Sessions tab: optional numeric target workspace/tag, session rows with
-    Restore, Rename (inline field), Delete (inline confirm).
+    Restore, Rename (inline field), Delete (inline confirm). Shows loading,
+    empty, and adapter error states; restore failures are listed with details.
   - Save tab: session name, scope toggle (current workspace/tag vs all
-    windows), window list with checkboxes (excluded windows dimmed), Save
-    button.
+    windows), window list with checkboxes keyed by window id, Select included /
+    Clear, Save button. Saves exact selected windows with `--include-window-id`.
+  - Refreshes whenever the popout opens (`interactionActive`), on tab switch,
+    scope change, and after save/rename/delete.
 - `SessionSettings.qml`: `tsm` binary path, default "all windows" scope.
 
-The plugin executes `tsm` with `--json` (`list`, `apps`, `restore`) and plain
-commands for save/rename/delete. Install with `make install`.
+The plugin executes `tsm --json` for `list`, `apps`, `restore`, and `save`
+(exact window ids), and plain `rename`/`delete --yes`. Install with
+`make install`; it also reloads the plugin through DMS IPC. `make refresh`
+reloads the installed plugin without rebuilding.
 
 ## JSON output
 
@@ -275,6 +290,7 @@ tsm restore live-test --dry-run
 - [0009: niri mapping — workspaces, columns, direct socket IPC](docs/adr/0009-niri-mapping.md)
 - [0010: MangoWM mapping — per-monitor tags, mmsg JSON and dispatch](docs/adr/0010-mango-mapping.md)
 - [0011: Testing via mock backend, captured fixtures, and atomic writes](docs/adr/0011-testing-and-persistence.md)
+- [0012: DMS adapter uses a completion barrier, serialized queue, and shared singleton](docs/adr/0012-dms-adapter-completion-barrier-and-queue.md)
 
 ## Limitations
 

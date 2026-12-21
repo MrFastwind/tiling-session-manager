@@ -158,6 +158,12 @@ fn focus_context(
     Ok((focused_output, focused_ws))
 }
 
+/// Return the focused monitor and workspace, used to order app pickers.
+pub fn current_focus(backend: &dyn Backend) -> Result<(Option<String>, Option<WorkspaceId>)> {
+    let snapshot = backend.snapshot()?;
+    focus_context(backend, &snapshot)
+}
+
 /// Windows selected by a capture scope, before rule filtering.
 fn windows_in_scope(
     backend: &dyn Backend,
@@ -234,6 +240,38 @@ pub fn capture_session(
     include_apps: &[String],
     exclude_apps: &[String],
 ) -> Result<Session> {
+    capture_session_filtered(
+        backend,
+        config,
+        name,
+        scope,
+        include_apps,
+        exclude_apps,
+        None,
+    )
+}
+
+/// Capture only the windows with the given window ids (plus global rules).
+pub fn capture_session_windows(
+    backend: &dyn Backend,
+    config: &Config,
+    name: &str,
+    scope: CaptureScope,
+    window_ids: &[u64],
+) -> Result<Session> {
+    let selected: HashSet<u64> = window_ids.iter().copied().collect();
+    capture_session_filtered(backend, config, name, scope, &[], &[], Some(&selected))
+}
+
+fn capture_session_filtered(
+    backend: &dyn Backend,
+    config: &Config,
+    name: &str,
+    scope: CaptureScope,
+    include_apps: &[String],
+    exclude_apps: &[String],
+    include_window_ids: Option<&HashSet<u64>>,
+) -> Result<Session> {
     crate::storage::validate_name(name)?;
     let snapshot = backend.snapshot()?;
     let ruleset = Ruleset::compile(&config.rules, config.rules_mode)?;
@@ -260,6 +298,11 @@ pub fn capture_session(
 
     let mut entries = Vec::new();
     for window in selected {
+        if let Some(window_ids) = include_window_ids {
+            if !window_ids.contains(&window.id) {
+                continue;
+            }
+        }
         let (exe, launch, cwd) = process_metadata(window.pid);
         let exe_str = exe
             .as_ref()
