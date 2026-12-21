@@ -1,0 +1,8 @@
+{
+  "Ok": {
+    "Outputs": {
+      "DVI-D-1": { "name": "DVI-D-1", "logical": { "x": 0, "y": 0, "width": 1920, "height": 1080, "scale": 1.0 } },
+      "DVI-I-1": { "name": "DVI-I-1", "logical": { "x": 1920, "y": 0, "width": 1080, "height": 1920, "scale": 1.0 } }
+    }
+  }
+}

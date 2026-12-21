@@ -1,0 +1,60 @@
+{
+  "Ok": {
+    "Windows": [
+      {
+        "id": 2,
+        "title": "term",
+        "app_id": "Alacritty",
+        "pid": 1234,
+        "workspace_id": 1,
+        "is_focused": true,
+        "is_floating": false,
+        "is_urgent": false,
+        "layout": {
+          "pos_in_scrolling_layout": [1, 1],
+          "tile_size": [1080.0, 1920.0],
+          "window_size": [1080, 1920],
+          "tile_pos_in_workspace_view": [0.0, 0.0],
+          "window_offset_in_tile": [0.0, 0.0]
+        },
+        "focus_timestamp": null
+      },
+      {
+        "id": 3,
+        "title": "docs",
+        "app_id": "vivaldi-stable",
+        "pid": 2234,
+        "workspace_id": 2,
+        "is_focused": false,
+        "is_floating": false,
+        "is_urgent": false,
+        "layout": {
+          "pos_in_scrolling_layout": [1, 1],
+          "tile_size": [1920.0, 1080.0],
+          "window_size": [1920, 1080],
+          "tile_pos_in_workspace_view": [0.0, 0.0],
+          "window_offset_in_tile": [0.0, 0.0]
+        },
+        "focus_timestamp": null
+      },
+      {
+        "id": 4,
+        "title": "float",
+        "app_id": "pavucontrol",
+        "pid": null,
+        "workspace_id": 1,
+        "is_focused": false,
+        "is_floating": true,
+        "is_urgent": false,
+        "layout": {
+          "pos_in_scrolling_layout": null,
+          "tile_size": [400.0, 300.0],
+          "window_size": [400, 300],
+          "tile_pos_in_workspace_view": [10.6, 20.2],
+          "window_offset_in_tile": [0.0, 0.0]
+        },
+        "focus_timestamp": null
+      }
+    ]
+  }
+}
