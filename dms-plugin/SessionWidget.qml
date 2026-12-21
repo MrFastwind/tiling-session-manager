@@ -16,7 +16,7 @@ PluginComponent {
     property string tab: "sessions"
     property string localError: ""
     property string newName: ""
-    property bool restoreCurrent: false
+    property bool restoreCurrent: true
     property string renameTarget: ""
     property string renameText: ""
     property string deleteTarget: ""
@@ -220,11 +220,11 @@ PluginComponent {
 
                     DButton {
                         id: targetToggle
-                        readonly property bool savedMode: !root.restoreCurrent
+                        readonly property bool currentMode: root.restoreCurrent
                         text: ""
-                        iconName: targetToggle.savedMode ? "bookmarks" : "my_location"
-                        variant: targetToggle.savedMode ? "filled" : "outlined"
-                        tooltipText: targetToggle.savedMode ? "Restore target: saved workspace/tag (selected). Click to restore into current workspace/tag." : "Restore target: current workspace/tag. Click to restore into saved workspace/tag."
+                        iconName: targetToggle.currentMode ? "my_location" : "bookmarks"
+                        variant: targetToggle.currentMode ? "filled" : "outlined"
+                        tooltipText: targetToggle.currentMode ? "Restore target: current workspace/tag (selected). Click to restore into saved workspace/tag." : "Restore target: saved workspace/tag. Click to restore into current workspace/tag."
                         width: 40
                         minimumWidth: 0
                         maximumWidth: 40

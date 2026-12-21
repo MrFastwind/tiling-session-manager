@@ -237,7 +237,7 @@ Files live in `dms-plugin/`:
   bar/dock instances.
 - `SessionWidget.qml`: thin bar/dock pill plus popout window.
   - Top row: Sessions / Save / Refresh buttons plus restore-target icon toggle
-    on the right (saved workspace/tag selected by default; click for current
+    on the right (current workspace/tag selected by default; click for saved
     workspace/tag; tooltip explains).
   - Sessions tab: session rows with Restore, Rename (inline field), Delete
     (inline confirm).
