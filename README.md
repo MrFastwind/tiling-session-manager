@@ -236,9 +236,11 @@ Files live in `dms-plugin/`:
   probe, explicit errors, app selection, and operation status. Shared by all
   bar/dock instances.
 - `SessionWidget.qml`: thin bar/dock pill plus popout window.
-  - Sessions tab: icon toggle button for restore target (saved workspace/tag
-    selected by default; click for current workspace/tag; tooltip explains),
-    session rows with Restore, Rename (inline field), Delete (inline confirm).
+  - Top row: Sessions / Save / Refresh buttons plus restore-target icon toggle
+    on the right (saved workspace/tag selected by default; click for current
+    workspace/tag; tooltip explains).
+  - Sessions tab: session rows with Restore, Rename (inline field), Delete
+    (inline confirm).
     Shows loading, empty, and adapter error states; restore failures are listed
     with details. Numeric shift and map flags (`--to-workspace`, `--map-ws`,
     `--to-monitor`, `--map-monitor`) are CLI-only.

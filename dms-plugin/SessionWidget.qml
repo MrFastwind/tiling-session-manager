@@ -188,7 +188,7 @@ PluginComponent {
                 width: parent.width
                 spacing: Theme.spacingS
 
-                Row {
+                RowLayout {
                     spacing: Theme.spacingS
                     width: parent.width
 
@@ -211,6 +211,27 @@ PluginComponent {
                         onClicked: {
                             root.localError = ""
                             root.refreshActive()
+                        }
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                    }
+
+                    DButton {
+                        id: targetToggle
+                        readonly property bool savedMode: !root.restoreCurrent
+                        text: ""
+                        iconName: targetToggle.savedMode ? "bookmarks" : "my_location"
+                        variant: targetToggle.savedMode ? "filled" : "outlined"
+                        tooltipText: targetToggle.savedMode ? "Restore target: saved workspace/tag (selected). Click to restore into current workspace/tag." : "Restore target: current workspace/tag. Click to restore into saved workspace/tag."
+                        width: 40
+                        minimumWidth: 0
+                        maximumWidth: 40
+                        enabled: !TsmClient.busy
+                        onClicked: {
+                            root.restoreCurrent = !root.restoreCurrent
+                            root.localError = ""
                         }
                     }
                 }
@@ -260,36 +281,6 @@ PluginComponent {
                     visible: root.tab === "sessions"
                     width: parent.width
                     spacing: Theme.spacingS
-
-                    Row {
-                        width: parent.width
-                        spacing: Theme.spacingS
-
-                        DButton {
-                            id: targetToggle
-                            readonly property bool savedMode: !root.restoreCurrent
-                            text: ""
-                            iconName: targetToggle.savedMode ? "bookmarks" : "my_location"
-                            variant: targetToggle.savedMode ? "filled" : "outlined"
-                            tooltipText: targetToggle.savedMode ? "Target: saved workspace/tag (selected). Click to restore into current workspace/tag." : "Target: current workspace/tag. Click to restore into saved workspace/tag."
-                            width: 40
-                            minimumWidth: 0
-                            maximumWidth: 40
-                            enabled: !TsmClient.busy
-                            onClicked: {
-                                root.restoreCurrent = !root.restoreCurrent
-                                root.localError = ""
-                            }
-                        }
-
-                        StyledText {
-                            text: targetToggle.savedMode ? "Saved workspace/tag" : "Current workspace/tag"
-                            color: Theme.surfaceText
-                            opacity: 0.75
-                            font.pixelSize: Theme.fontSizeSmall
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-                    }
 
                     StyledText {
                         visible: TsmClient.sessionsLoading && TsmClient.sessions.length === 0
