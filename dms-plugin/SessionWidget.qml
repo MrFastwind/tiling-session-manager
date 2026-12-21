@@ -191,7 +191,7 @@ PluginComponent {
 
             Column {
                 width: parent.width
-                spacing: Theme.spacingM
+                spacing: Theme.spacingS
 
                 Row {
                     spacing: Theme.spacingS
@@ -285,7 +285,8 @@ PluginComponent {
                     ListView {
                         visible: TsmClient.sessions.length > 0
                         width: parent.width
-                        height: 340
+                        height: 300
+                        boundsBehavior: Flickable.StopAtBounds
                         clip: true
                         spacing: Theme.spacingS
                         model: TsmClient.sessions
@@ -444,21 +445,23 @@ PluginComponent {
                         onAccepted: root.startSave()
                     }
 
+                    DButton {
+                        text: TsmClient.scopeAll ? "Scope: All windows" : "Scope: Current workspace/tag"
+                        iconName: "filter_list"
+                        enabled: !TsmClient.busy
+                        width: parent.width
+                        onClicked: root.toggleScope()
+                    }
+
                     Row {
                         spacing: Theme.spacingS
                         width: parent.width
 
                         DButton {
-                            text: TsmClient.scopeAll ? "Scope: All windows" : "Scope: Current workspace/tag"
-                            iconName: "filter_list"
-                            enabled: !TsmClient.busy
-                            onClicked: root.toggleScope()
-                        }
-
-                        DButton {
                             text: "Select included"
                             iconName: "check_box"
                             enabled: !TsmClient.busy && TsmClient.apps.length > 0
+                            width: (parent.width - Theme.spacingS) / 2
                             onClicked: TsmClient.setAllApps(true)
                         }
 
@@ -466,6 +469,7 @@ PluginComponent {
                             text: "Clear"
                             iconName: "check_box_outline_blank"
                             enabled: !TsmClient.busy && TsmClient.selectedCount > 0
+                            width: (parent.width - Theme.spacingS) / 2
                             onClicked: TsmClient.setAllApps(false)
                         }
                     }
@@ -478,19 +482,12 @@ PluginComponent {
                         font.pixelSize: Theme.fontSizeSmall
                     }
 
-                    StyledText {
-                        visible: TsmClient.apps.length > 0
-                        text: TsmClient.selectedCount + " of " + TsmClient.apps.length + " windows selected"
-                        color: Theme.surfaceText
-                        opacity: 0.7
-                        font.pixelSize: Theme.fontSizeSmall
-                    }
-
                     ListView {
                         visible: TsmClient.apps.length > 0
                         width: parent.width
-                        height: 280
+                        height: 240
                         clip: true
+                        boundsBehavior: Flickable.StopAtBounds
                         spacing: Theme.spacingXS
                         model: TsmClient.apps
 
@@ -532,21 +529,39 @@ PluginComponent {
                                     width: parent.width - Theme.iconSize - Theme.spacingS
                                     spacing: 2
 
-                                    StyledText {
-                                        text: modelData.app_id
-                                        color: Theme.surfaceText
-                                        font.pixelSize: Theme.fontSizeMedium
-                                        font.weight: Font.Medium
-                                        elide: Text.ElideRight
+                                    Row {
                                         width: parent.width
+                                        spacing: Theme.spacingS
+
+                                        StyledText {
+                                            text: modelData.app_id
+                                            color: Theme.surfaceText
+                                            font.pixelSize: Theme.fontSizeMedium
+                                            font.weight: Font.Medium
+                                            elide: Text.ElideRight
+                                            wrapMode: Text.NoWrap
+                                            width: Math.max(0, parent.width - whereText.implicitWidth - Theme.spacingS)
+                                        }
+
+                                        StyledText {
+                                            id: whereText
+                                            text: modelData.monitor + " " + modelData.workspace.kind + ":" + modelData.workspace.value
+                                            color: Theme.surfaceText
+                                            opacity: 0.6
+                                            font.pixelSize: Theme.fontSizeSmall
+                                            elide: Text.ElideRight
+                                            wrapMode: Text.NoWrap
+                                            anchors.verticalCenter: parent.verticalCenter
+                                        }
                                     }
 
                                     StyledText {
-                                        text: modelData.title + "  •  " + modelData.monitor + " " + modelData.workspace.kind + ":" + modelData.workspace.value
+                                        text: modelData.title
                                         color: Theme.surfaceText
-                                        opacity: 0.65
+                                        opacity: 0.75
                                         font.pixelSize: Theme.fontSizeSmall
                                         elide: Text.ElideRight
+                                        wrapMode: Text.NoWrap
                                         width: parent.width
                                     }
                                 }
@@ -564,9 +579,10 @@ PluginComponent {
                     }
 
                     DButton {
-                        text: TsmClient.selectedCount > 0 ? "Save session (" + TsmClient.selectedCount + " windows)" : "Save session"
+                        text: TsmClient.selectedCount > 0 ? "Save session (" + TsmClient.selectedCount + " of " + TsmClient.apps.length + " windows)" : "Save session (0 selected)"
                         iconName: "save"
                         enabled: !TsmClient.busy && TsmClient.selectedCount > 0 && root.newName.trim().length > 0
+                        width: parent.width
                         onClicked: root.startSave()
                     }
                 }
@@ -582,6 +598,8 @@ PluginComponent {
                         color: root.statusIsError ? Theme.error : Theme.primary
                         font.pixelSize: Theme.fontSizeSmall
                         wrapMode: Text.WordWrap
+                        maximumLineCount: 3
+                        elide: Text.ElideRight
                         width: parent.width
                     }
 
@@ -591,6 +609,8 @@ PluginComponent {
                         color: Theme.error
                         font.pixelSize: Theme.fontSizeSmall
                         wrapMode: Text.WordWrap
+                        maximumLineCount: 4
+                        elide: Text.ElideRight
                         width: parent.width
                     }
                 }
