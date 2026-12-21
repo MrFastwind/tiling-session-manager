@@ -126,6 +126,36 @@ fn restore_dry_run_and_missing_session() {
     assert_eq!(report["planned"], 0);
     assert_eq!(report["failed"], 0);
 
+    let out = tsm(
+        &dir,
+        &[
+            "--backend",
+            "mock",
+            "--json",
+            "restore",
+            "empty",
+            "--dry-run",
+            "--to-current-workspace",
+        ],
+    );
+    assert!(out.status.success());
+    assert_eq!(stdout_json(&out)["dry_run"], true);
+
+    let out = tsm(
+        &dir,
+        &[
+            "--backend",
+            "mock",
+            "restore",
+            "empty",
+            "--dry-run",
+            "--to-current-workspace",
+            "--to-workspace",
+            "2",
+        ],
+    );
+    assert!(!out.status.success());
+
     let out = tsm(&dir, &["--backend", "mock", "restore", "missing"]);
     assert!(!out.status.success());
 }

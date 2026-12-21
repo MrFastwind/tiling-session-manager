@@ -79,7 +79,7 @@ The config directory defaults to `$XDG_CONFIG_HOME/tiling-session-manager`
 | `tsm save <name> [--all] [--workspace <w>] [--monitor <m>] [--include-app <id>]... [--exclude-app <id>]... [--include-window-id <id>]... [--force]` | Capture windows as a session. Default scope: current workspace/tag on focused monitor. `--include-window-id` selects exact windows from `tsm apps --json`. |
 | `tsm list` | List sessions (text or `--json`). |
 | `tsm show <name>` | Show session entries. |
-| `tsm restore <name> [--to-workspace N] [--map-ws from=to]... [--to-monitor M] [--map-monitor from=to]... [--dry-run] [--continue-on-error] [--timeout-ms N] [--reuse-existing]` | Launch and place windows. Exits 1 if any entry failed. |
+| `tsm restore <name> [--to-current-workspace] [--to-workspace N] [--map-ws from=to]... [--to-monitor M] [--map-monitor from=to]... [--dry-run] [--continue-on-error] [--timeout-ms N] [--reuse-existing]` | Launch and place windows. Exits 1 if any entry failed. |
 | `tsm rename <old> <new>` | Rename a session file. |
 | `tsm delete <name> [--yes]` | Delete a session. Prompts on a terminal without `--yes`. |
 | `tsm apps [--all] [--workspace <w>] [--monitor <m>]` | List windows for a session selector, with `included` flag from global rules. |
@@ -91,6 +91,10 @@ The config directory defaults to `$XDG_CONFIG_HOME/tiling-session-manager`
 
 ### Restoring onto a different workspace/tag or monitor
 
+- `--to-current-workspace` restores every window into the currently focused
+  workspace/tag on the focused monitor, ignoring saved workspace/tag, saved
+  monitor, and rule workspace/monitor overrides. Cannot be combined with
+  `--to-workspace`, `--map-ws`, `--to-monitor` or `--map-monitor`.
 - `--to-workspace N` shifts every numeric workspace/tag so the smallest saved
   one lands on `N`; others keep their relative offset. Named niri workspaces
   are left alone; if the session has only named workspaces this flag errors.
@@ -232,7 +236,8 @@ Files live in `dms-plugin/`:
   probe, explicit errors, app selection, and operation status. Shared by all
   bar/dock instances.
 - `SessionWidget.qml`: thin bar/dock pill plus popout window.
-  - Sessions tab: optional numeric target workspace/tag, session rows with
+  - Sessions tab: target toggle (saved workspace/tag vs current workspace/tag),
+    optional numeric target workspace/tag shift field, session rows with
     Restore, Rename (inline field), Delete (inline confirm). Shows loading,
     empty, and adapter error states; restore failures are listed with details.
   - Save tab: session name, scope toggle (current workspace/tag vs all

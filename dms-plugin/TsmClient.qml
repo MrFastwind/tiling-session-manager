@@ -232,10 +232,12 @@ Singleton {
         })
     }
 
-    function restoreSession(name, targetWorkspace) {
+    function restoreSession(name, targetWorkspace, toCurrentWorkspace) {
         const target = String(targetWorkspace || "").trim()
         const args = ["--json", "restore", name]
-        if (target.length > 0) {
+        if (toCurrentWorkspace === true) {
+            args.push("--to-current-workspace")
+        } else if (target.length > 0) {
             if (!/^[0-9]+$/.test(target)) {
                 root.lastOperation = {
                     kind: "restore",

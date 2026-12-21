@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::Duration;
 
-use anyhow::{bail, Context, Result};
+use anyhow::{anyhow, bail, Context, Result};
 use serde::Serialize;
 
 use crate::backend::{wait_for_new_window, Backend, Placement, WindowInfo};
@@ -11,6 +11,8 @@ use crate::rules::{expand_command, Ruleset, WindowSubject};
 
 #[derive(Debug, Clone, Default)]
 pub struct RestoreOptions {
+    /// Restore every window into the currently focused workspace/tag on the focused monitor.
+    pub to_current_workspace: bool,
     pub to_workspace: Option<u32>,
     pub map_ws: Vec<(String, String)>,
     pub to_monitor: Option<String>,
@@ -125,7 +127,26 @@ pub fn restore_session(
     session: &Session,
     options: &RestoreOptions,
 ) -> Result<RestoreReport> {
+    if options.to_current_workspace
+        && (options.to_workspace.is_some()
+            || !options.map_ws.is_empty()
+            || options.to_monitor.is_some()
+            || !options.map_monitor.is_empty())
+    {
+        bail!(
+            "--to-current-workspace cannot be combined with --to-workspace, --map-ws, --to-monitor or --map-monitor"
+        );
+    }
+
     let snapshot = backend.snapshot()?;
+    let current_target: Option<(WorkspaceId, String)> = if options.to_current_workspace {
+        let focused = snapshot
+            .focused_workspace()
+            .ok_or_else(|| anyhow!("cannot determine the focused workspace/tag"))?;
+        Some((focused.id.clone(), focused.monitor.clone()))
+    } else {
+        None
+    };
     let mut rules: Vec<Rule> = session.rules.clone();
     rules.extend(config.rules.iter().cloned());
     let mode = session.rules_mode.unwrap_or(config.rules_mode);
@@ -215,70 +236,76 @@ pub fn restore_session(
             continue;
         }
 
-        // Resolve target workspace.
-        let saved_input = workspace_input(&entry.workspace);
-        let mut target_input = decision
-            .workspace
-            .clone()
-            .unwrap_or_else(|| saved_input.clone());
-        let mut explicitly_mapped = decision.workspace.is_some();
-        for (from, to) in &options.map_ws {
-            if from == &entry.workspace.to_string()
-                || from == &entry.workspace.value
-                || from == &target_input
-            {
-                target_input = to.clone();
-                explicitly_mapped = true;
-                break;
-            }
-        }
-        if !explicitly_mapped {
-            match apply_numeric_shift(&target_input, ws_offset) {
-                Ok(shifted) => target_input = shifted,
-                Err(err) => {
-                    report.status = "failed".into();
-                    report.error = Some(err.to_string());
-                    reports[report_index] = report;
-                    planned.push(PlannedEntry {
-                        report_index,
-                        entry,
-                        action: PlanAction::Failed,
-                        placement: None,
-                    });
-                    continue;
+        let (target_workspace, target_monitor) =
+            if let Some((current_workspace, current_monitor)) = &current_target {
+                (current_workspace.clone(), current_monitor.clone())
+            } else {
+                // Resolve target workspace.
+                let saved_input = workspace_input(&entry.workspace);
+                let mut target_input = decision
+                    .workspace
+                    .clone()
+                    .unwrap_or_else(|| saved_input.clone());
+                let mut explicitly_mapped = decision.workspace.is_some();
+                for (from, to) in &options.map_ws {
+                    if from == &entry.workspace.to_string()
+                        || from == &entry.workspace.value
+                        || from == &target_input
+                    {
+                        target_input = to.clone();
+                        explicitly_mapped = true;
+                        break;
+                    }
                 }
-            }
-        }
-        let target_workspace = match backend.resolve_workspace(&snapshot, &target_input) {
-            Ok(ws) => ws,
-            Err(err) => {
-                report.status = "failed".into();
-                report.error = Some(err.to_string());
-                reports[report_index] = report;
-                planned.push(PlannedEntry {
-                    report_index,
-                    entry,
-                    action: PlanAction::Failed,
-                    placement: None,
-                });
-                continue;
-            }
-        };
+                if !explicitly_mapped {
+                    match apply_numeric_shift(&target_input, ws_offset) {
+                        Ok(shifted) => target_input = shifted,
+                        Err(err) => {
+                            report.status = "failed".into();
+                            report.error = Some(err.to_string());
+                            reports[report_index] = report;
+                            planned.push(PlannedEntry {
+                                report_index,
+                                entry,
+                                action: PlanAction::Failed,
+                                placement: None,
+                            });
+                            continue;
+                        }
+                    }
+                }
+                let target_workspace = match backend.resolve_workspace(&snapshot, &target_input) {
+                    Ok(ws) => ws,
+                    Err(err) => {
+                        report.status = "failed".into();
+                        report.error = Some(err.to_string());
+                        reports[report_index] = report;
+                        planned.push(PlannedEntry {
+                            report_index,
+                            entry,
+                            action: PlanAction::Failed,
+                            placement: None,
+                        });
+                        continue;
+                    }
+                };
 
-        // Resolve target monitor.
-        let mut target_monitor = decision
-            .monitor
-            .clone()
-            .unwrap_or_else(|| entry.monitor.clone());
-        for (from, to) in &options.map_monitor {
-            if from == &entry.monitor || from == &target_monitor {
-                target_monitor = to.clone();
-                break;
-            }
-        }
-        if let Some(to_monitor) = &options.to_monitor {
-            target_monitor = to_monitor.clone();
-        }
+                // Resolve target monitor.
+                let mut target_monitor = decision
+                    .monitor
+                    .clone()
+                    .unwrap_or_else(|| entry.monitor.clone());
+                for (from, to) in &options.map_monitor {
+                    if from == &entry.monitor || from == &target_monitor {
+                        target_monitor = to.clone();
+                        break;
+                    }
+                }
+                if let Some(to_monitor) = &options.to_monitor {
+                    target_monitor = to_monitor.clone();
+                }
+                (target_workspace, target_monitor)
+            };
         if !snapshot.has_output(&target_monitor) {
             report.status = "failed".into();
             report.error = Some(format!("monitor '{target_monitor}' is not connected"));

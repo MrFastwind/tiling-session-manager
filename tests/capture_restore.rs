@@ -552,6 +552,121 @@ fn reuse_existing_places_existing_window_without_spawning() {
 }
 
 #[test]
+fn to_current_workspace_sends_all_windows_to_focused_workspace_and_monitor() {
+    let backend = MockBackend::new(base_snapshot());
+    let config = Config::default();
+    let session = session_with(vec![
+        entry("Alacritty", "M1", WorkspaceId::index(2), &["alacritty"]),
+        entry("firefox", "M2", WorkspaceId::index(1), &["firefox"]),
+    ]);
+    let report = restore_session(
+        &backend,
+        &config,
+        &session,
+        &RestoreOptions {
+            to_current_workspace: true,
+            ..RestoreOptions::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(report.restored, 2);
+    assert_eq!(report.failed, 0);
+    let placements = backend.placements();
+    assert_eq!(placements.len(), 2);
+    assert!(placements
+        .iter()
+        .all(|(_, p)| p.workspace == WorkspaceId::index(1) && p.monitor == "M1"));
+    assert_eq!(
+        report.entries[0].target_workspace.as_deref(),
+        Some("index:1")
+    );
+    assert_eq!(
+        report.entries[1].target_workspace.as_deref(),
+        Some("index:1")
+    );
+    assert_eq!(report.entries[0].target_monitor.as_deref(), Some("M1"));
+}
+
+#[test]
+fn to_current_workspace_uses_actual_focused_workspace_and_overrides_rule_targets() {
+    let mut snapshot = base_snapshot();
+    for ws in &mut snapshot.workspaces {
+        ws.focused = ws.id == WorkspaceId::index(2) && ws.monitor == "M1";
+        ws.active = ws.id == WorkspaceId::index(2) && ws.monitor == "M1";
+    }
+    let backend = MockBackend::new(snapshot);
+    let config = Config::default();
+    let mut rule = test_rule(RuleAction::Restart, "firefox");
+    rule.workspace = Some("workspace:elsewhere".into());
+    rule.monitor = Some("M2".into());
+    let mut session = session_with(vec![
+        entry("Alacritty", "M1", WorkspaceId::index(1), &["alacritty"]),
+        entry("firefox", "M1", WorkspaceId::index(1), &["firefox"]),
+    ]);
+    session.rules.push(rule);
+
+    // Dry run reports the current target without side effects.
+    let dry = restore_session(
+        &backend,
+        &config,
+        &session,
+        &RestoreOptions {
+            to_current_workspace: true,
+            dry_run: true,
+            ..RestoreOptions::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(dry.planned, 2);
+    assert!(backend.spawns().is_empty());
+    assert!(dry
+        .entries
+        .iter()
+        .all(|e| e.target_workspace.as_deref() == Some("index:2")
+            && e.target_monitor.as_deref() == Some("M1")));
+
+    let report = restore_session(
+        &backend,
+        &config,
+        &session,
+        &RestoreOptions {
+            to_current_workspace: true,
+            ..RestoreOptions::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(report.restored, 2);
+    let placements = backend.placements();
+    assert!(placements
+        .iter()
+        .all(|(_, p)| p.workspace == WorkspaceId::index(2) && p.monitor == "M1"));
+}
+
+#[test]
+fn to_current_workspace_rejects_other_target_flags() {
+    let backend = MockBackend::new(base_snapshot());
+    let config = Config::default();
+    let session = session_with(vec![entry(
+        "Alacritty",
+        "M1",
+        WorkspaceId::index(1),
+        &["alacritty"],
+    )]);
+    let err = restore_session(
+        &backend,
+        &config,
+        &session,
+        &RestoreOptions {
+            to_current_workspace: true,
+            to_workspace: Some(3),
+            ..RestoreOptions::default()
+        },
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("--to-current-workspace"));
+}
+
+#[test]
 fn already_running_app_reuses_existing_window_when_launch_opens_nothing() {
     // Telegram/Discord style single-instance app: spawn succeeds, no new window appears.
     let backend = MockBackend::new(base_snapshot());

@@ -71,6 +71,9 @@ enum Commands {
     /// Restore a saved session
     Restore {
         name: String,
+        /// Restore all windows into the currently focused workspace/tag on the focused monitor
+        #[arg(long)]
+        to_current_workspace: bool,
         /// Shift numeric workspaces/tags so the lowest saved one lands on this index/tag
         #[arg(long)]
         to_workspace: Option<u32>,
@@ -393,6 +396,7 @@ fn run() -> Result<u8> {
         }
         Commands::Restore {
             name,
+            to_current_workspace,
             to_workspace,
             map_ws,
             to_monitor,
@@ -413,6 +417,7 @@ fn run() -> Result<u8> {
                 .map(|raw| parse_mapping(raw))
                 .collect::<Result<Vec<_>>>()?;
             let options = RestoreOptions {
+                to_current_workspace: *to_current_workspace,
                 to_workspace: *to_workspace,
                 map_ws,
                 to_monitor: to_monitor.clone(),

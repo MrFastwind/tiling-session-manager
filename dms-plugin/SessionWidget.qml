@@ -17,6 +17,7 @@ PluginComponent {
     property string localError: ""
     property string newName: ""
     property string targetWorkspace: ""
+    property bool restoreCurrent: false
     property string renameTarget: ""
     property string renameText: ""
     property string deleteTarget: ""
@@ -77,13 +78,13 @@ PluginComponent {
 
     function restoreSession(name) {
         root.localError = ""
-        const target = root.targetWorkspace.trim()
-        if (target.length > 0 && !/^[0-9]+$/.test(target)) {
+        const target = root.restoreCurrent ? "" : root.targetWorkspace.trim()
+        if (!root.restoreCurrent && target.length > 0 && !/^[0-9]+$/.test(target)) {
             root.localError = "Target workspace/tag must be a number"
             return
         }
         TsmClient.clearLastOperation()
-        TsmClient.restoreSession(name, target)
+        TsmClient.restoreSession(name, target, root.restoreCurrent)
     }
 
     function startSave() {
@@ -266,8 +267,20 @@ PluginComponent {
                     width: parent.width
                     spacing: Theme.spacingS
 
+                    DButton {
+                        text: root.restoreCurrent ? "Restore into: Current workspace/tag" : "Restore into: Saved workspace/tag"
+                        iconName: root.restoreCurrent ? "my_location" : "bookmarks"
+                        width: parent.width
+                        enabled: !TsmClient.busy
+                        onClicked: {
+                            root.restoreCurrent = !root.restoreCurrent
+                            root.localError = ""
+                        }
+                    }
+
                     DTextField {
                         id: targetField
+                        visible: !root.restoreCurrent
                         width: parent.width
                         placeholderText: "Target workspace/tag (optional, shifts all saved ones)"
                         text: root.targetWorkspace

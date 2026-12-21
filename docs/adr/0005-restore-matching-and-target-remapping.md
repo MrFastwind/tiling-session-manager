@@ -16,7 +16,10 @@ be placeable onto a different workspace/tag or monitor than the saved one.
     override or the global config.
   - Evaluate every entry: excluded entries are skipped, `skip` entries are not
     launched, missing launch commands or invalid targets become failed entries.
-  - Compute target workspace per entry: rule override, else saved workspace,
+  - `--to-current-workspace` overrides workspace and monitor for every entry
+    with the focused workspace/tag and focused monitor from the snapshot; it
+    cannot be combined with other target flags.
+  - Otherwise compute target workspace per entry: rule override, else saved workspace,
     then `--map-ws from=to` mappings (first match wins), then `--to-workspace N`
     numeric shift when no explicit mapping/override applied. The shift maps the
     smallest saved numeric workspace/tag to `N`; all others move by the same
