@@ -1,0 +1,16 @@
+{
+    "id": "tilingSessionManager",
+    "name": "Tiling Session Manager",
+    "description": "Session manager for niri and MangoWM: restore, rename, and delete saved window layouts, with an app selector when saving.",
+    "version": "0.1.0",
+    "license": "MIT",
+    "author": "MrFastwind",
+    "icon": "layers",
+    "type": "widget",
+    "capabilities": ["dankbar-widget"],
+    "component": "./SessionWidget.qml",
+    "settings": "./SessionSettings.qml",
+    "requires_dms": ">=1.2.0",
+    "dependencies": ["tsm"],
+    "permissions": ["settings_read", "settings_write", "process"]
+}

@@ -1,0 +1,4 @@
+module qs.DCommon.Widgets
+DButton 1.0 DButton.qml
+DTextField 1.0 DTextField.qml
+DIcon 1.0 DIcon.qml

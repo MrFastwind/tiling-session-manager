@@ -1,0 +1,18 @@
+{
+  "all_tags": [
+    {
+      "monitor": "DVI-I-1",
+      "tags": [
+        { "index": 1, "is_active": false, "is_urgent": false, "layout": "VS", "client_count": 1 },
+        { "index": 2, "is_active": true, "is_urgent": false, "layout": "VS", "client_count": 1 }
+      ]
+    },
+    {
+      "monitor": "DVI-D-1",
+      "tags": [
+        { "index": 1, "is_active": true, "is_urgent": false, "layout": "S", "client_count": 1 },
+        { "index": 2, "is_active": false, "is_urgent": false, "layout": "S", "client_count": 0 }
+      ]
+    }
+  ]
+}

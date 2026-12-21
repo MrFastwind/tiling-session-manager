@@ -1,0 +1,30 @@
+{
+  "monitors": [
+    {
+      "name": "DVI-I-1",
+      "active": true,
+      "x": 1920,
+      "y": 204,
+      "width": 1080,
+      "height": 1920,
+      "tag_num": 9,
+      "tags": [
+        { "index": 1, "is_active": false, "is_urgent": false, "layout": "VS", "client_count": 1 },
+        { "index": 2, "is_active": true, "is_urgent": false, "layout": "VS", "client_count": 1 }
+      ]
+    },
+    {
+      "name": "DVI-D-1",
+      "active": false,
+      "x": 0,
+      "y": 0,
+      "width": 1920,
+      "height": 1080,
+      "tag_num": 9,
+      "tags": [
+        { "index": 1, "is_active": true, "is_urgent": false, "layout": "S", "client_count": 1 },
+        { "index": 2, "is_active": false, "is_urgent": false, "layout": "S", "client_count": 0 }
+      ]
+    }
+  ]
+}

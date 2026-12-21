@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: Rust tool
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Tests
+        run: cargo test --locked
+
+      - name: Release build
+        run: |
+          cargo build --release --locked
+          ls -lh target/release/tsm
+
+  plugin:
+    name: DMS plugin
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt6 QML tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            qt6-declarative-dev-tools \
+            qml6-module-qtquick \
+            qml6-module-qtquick-layouts
+          echo "/usr/lib/qt6/bin" >> "$GITHUB_PATH"
+
+      - name: Plugin manifest and structure
+        run: python3 scripts/check-plugin.py
+
+      - name: Plugin QML lint
+        run: ./scripts/lint-plugin-qml.sh
+
+  ci-ok:
+    name: CI passed
+    if: always()
+    needs: [rust, plugin]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check job results
+        run: |
+          rust="${{ needs.rust.result }}"
+          plugin="${{ needs.plugin.result }}"
+          echo "rust=$rust plugin=$plugin"
+          if [ "$rust" != "success" ] || [ "$plugin" != "success" ]; then
+            echo "One or more CI jobs failed"
+            exit 1
+          fi
