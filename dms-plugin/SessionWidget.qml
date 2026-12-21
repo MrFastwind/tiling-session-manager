@@ -153,7 +153,7 @@ PluginComponent {
 
             DIcon {
                 name: "layers"
-                size: Theme.barIconSize(root.barThickness, undefined, root.barConfig?.maximizeWidgetIcons, root.barConfig?.iconScale)
+                size: Theme.barIconSize(root.barThickness, undefined, (root.barConfig ? root.barConfig.maximizeWidgetIcons : undefined), (root.barConfig ? root.barConfig.iconScale : undefined))
                 color: Theme.widgetIconColor
                 anchors.verticalCenter: parent.verticalCenter
             }
@@ -167,7 +167,7 @@ PluginComponent {
 
             DIcon {
                 name: "layers"
-                size: Theme.barIconSize(root.barThickness, undefined, root.barConfig?.maximizeWidgetIcons, root.barConfig?.iconScale)
+                size: Theme.barIconSize(root.barThickness, undefined, (root.barConfig ? root.barConfig.maximizeWidgetIcons : undefined), (root.barConfig ? root.barConfig.iconScale : undefined))
                 color: Theme.widgetIconColor
                 anchors.horizontalCenter: parent.horizontalCenter
             }

@@ -272,10 +272,29 @@ reloads the installed plugin without rebuilding.
 ## Development
 
 ```sh
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test
+cargo fmt --all -- --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked
+cargo build --release --locked
 ```
+
+Plugin checks (need `python3` and Qt6 QML tools `qmllint`/`qmlformat`):
+
+```sh
+make plugin-check   # plugin.json, qmldir, stubs, Makefile install list
+make plugin-lint    # qmllint against committed QML stubs + qmlformat parse
+```
+
+Run everything CI runs with:
+
+```sh
+make ci
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on pull requests and pushes to
+`main`: Rust format/clippy/tests/release build plus plugin manifest and QML
+lint. `scripts/check-plugin.py` validates the manifest, qmldir registrations,
+imports against `tests/qml/stubs/`, and the Makefile install list.
 
 Tests cover the rules engine, storage/config, capture and restore with the mock
 backend (remapping, rule overrides, failures, reuse, dry-run), niri and MangoWM

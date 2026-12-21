@@ -3,17 +3,29 @@ BIN_DIR ?= $(PREFIX)/bin
 DMS_PLUGIN_DIR ?= $(HOME)/.config/DankMaterialShell/plugins/tilingSessionManager
 DMS_PLUGIN_ID ?= tilingSessionManager
 
-.PHONY: build test lint install install-plugin refresh uninstall clean
+.PHONY: build test lint fmt-check clippy plugin-check plugin-lint ci install install-plugin refresh uninstall clean
 
 build:
-	cargo build --release
+	cargo build --release --locked
 
 test:
-	cargo test
+	cargo test --locked
 
-lint:
-	cargo fmt --check
-	cargo clippy --all-targets -- -D warnings
+fmt-check:
+	cargo fmt --all -- --check
+
+clippy:
+	cargo clippy --all-targets --locked -- -D warnings
+
+lint: fmt-check clippy
+
+plugin-check:
+	python3 scripts/check-plugin.py
+
+plugin-lint:
+	./scripts/lint-plugin-qml.sh
+
+ci: fmt-check clippy test plugin-check plugin-lint
 
 install: build
 	install -Dm755 target/release/tsm $(BIN_DIR)/tsm
