@@ -237,9 +237,10 @@ Files live in `dms-plugin/`:
   bar/dock instances.
 - `SessionWidget.qml`: thin bar/dock pill plus popout window.
   - Sessions tab: target toggle (saved workspace/tag vs current workspace/tag),
-    optional numeric target workspace/tag shift field, session rows with
-    Restore, Rename (inline field), Delete (inline confirm). Shows loading,
-    empty, and adapter error states; restore failures are listed with details.
+    session rows with Restore, Rename (inline field), Delete (inline confirm).
+    Shows loading, empty, and adapter error states; restore failures are listed
+    with details. Numeric shift and map flags (`--to-workspace`, `--map-ws`,
+    `--to-monitor`, `--map-monitor`) are CLI-only.
   - Save tab: session name, scope toggle (current workspace/tag vs all
     windows), window list with checkboxes keyed by window id, Select included /
     Clear, Save button. Saves exact selected windows with `--include-window-id`.

@@ -232,24 +232,10 @@ Singleton {
         })
     }
 
-    function restoreSession(name, targetWorkspace, toCurrentWorkspace) {
-        const target = String(targetWorkspace || "").trim()
+    function restoreSession(name, toCurrentWorkspace) {
         const args = ["--json", "restore", name]
-        if (toCurrentWorkspace === true) {
+        if (toCurrentWorkspace === true)
             args.push("--to-current-workspace")
-        } else if (target.length > 0) {
-            if (!/^[0-9]+$/.test(target)) {
-                root.lastOperation = {
-                    kind: "restore",
-                    ok: false,
-                    message: "Target workspace/tag must be a number",
-                    detail: ""
-                }
-                return
-            }
-            args.push("--to-workspace")
-            args.push(target)
-        }
         // Restore can wait for many spawned windows; no adapter-side timeout.
         root.enqueue("restore", args, 0, {
             name: name
